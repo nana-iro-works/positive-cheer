@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ポジティブ爆上げ応援アプリ！</title>
+  <!-- Google Fonts: 親しみやすく力強い日本語フォント -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;900&family=Noto+Serif+JP:wght@700;900&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"M PLUS Rounded 1c"', 'sans-serif'],
+            serif: ['"Noto Serif JP"', 'serif'],
+          },
+          animation: {
+            'bounce-slow': 'bounce 2.2s infinite',
+            'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'pop-in': 'popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+            'sunburst': 'spinSlow 25s linear infinite',
+            'float': 'floatUp 3s ease-in-out infinite',
+          },
+          keyframes: {
+            popIn: {
+              '0%': { opacity: '0', transform: 'scale(0.85) translateY(20px)' },
+              '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+            },
+            spinSlow: {
+              '0%': { transform: 'rotate(0deg)' },
+              '100%': { transform: 'rotate(360deg)' },
+            },
+            floatUp: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-8px)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      overflow-x: hidden;
+      transition: background 0.5s ease;
+    }
+    /* キャラクターごとの背景テーマ */
+    .theme-mika {
+      background: radial-gradient(circle at top right, #fff1f2, #fce7f3 40%, #fef3c7 100%);
+    }
+    .theme-shuzo {
+      background: radial-gradient(circle at top right, #fff7ed, #ffedd5 40%, #fee2e2 100%);
+    }
+    .theme-mix {
+      background: radial-gradient(circle at top right, #fdf4ff, #fef3c7 50%, #ffedd5 100%);
+    }
+
+    /* エフェクト用キャンバス */
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    /* 集中線・後光エフェクト */
+    .sun-rays {
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(255, 255, 255, 0.35) 0deg 10deg,
+        transparent 10deg 20deg
+      );
+    }
+
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.15);
+      border-radius: 9999px;
+    }
+
+    /* レンジスライダーのカスタムデザイン */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 10px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background: linear-gradient(135deg, #ec4899, #f59e0b);
+      height: 22px;
+      width: 22px;
+      border-radius: 9999px;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+  </style>
+</head>
+<body class="theme-mika min-h-screen font-sans text-slate-800 relative selection:bg-pink-300">
+
+  <!-- 背景の回転する後光 -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden opacity-60 z-0">
+    <div class="sun-rays w-[200vmax] h-[200vmax] absolute -top-[50vmax] -left-[50vmax] animate-sunburst"></div>
+  </div>
+
+  <!-- 紙吹雪・炎・キラキラ演出用キャンバス -->
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- トースト通知（alertの代わり） -->
+  <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-4">
+    <div class="bg-slate-900/90 text-white px-5 py-2.5 rounded-full shadow-xl font-bold text-sm flex items-center gap-2 backdrop-blur-sm">
+      <i class="fa-solid fa-sparkles text-yellow-400"></i>
+      <span id="toast-msg">クリップボードにコピーしました！</span>
+    </div>
+  </div>
+
+  <!-- メインコンテナ -->
+  <div class="relative z-10 max-w-2xl mx-auto px-4 py-6 sm:py-10">
+
+    <!-- ヘッダー -->
+    <header class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-2.5">
+        <div id="header-badge" class="w-11 h-11 rounded-2xl bg-gradient-to-br from-pink-500 to-amber-400 text-white flex items-center justify-center text-xl shadow-lg transform -rotate-3">
+          <i class="fa-solid fa-crown"></i>
+        </div>
+        <div>
+          <span class="text-[11px] font-black tracking-wider uppercase px-2 py-0.5 rounded-full bg-white/80 text-pink-600 shadow-sm">自己肯定感爆上げメーカー</span>
+          <h1 class="text-xl sm:text-2xl font-black tracking-tight text-slate-900 leading-tight mt-0.5">
+            全肯定！ポジティブ爆上げ応援団
+          </h1>
+        </div>
+      </div>
+
+      <!-- サウンド切り替えボタン -->
+      <button id="sound-toggle" type="button" aria-label="効果音のオンオフ" class="w-11 h-11 rounded-2xl bg-white/90 hover:bg-white shadow-md flex items-center justify-center text-slate-700 transition active:scale-95 border border-white">
+        <i id="sound-icon" class="fa-solid fa-volume-high text-lg text-pink-500"></i>
+      </button>
+    </header>
+
+    <!-- 1. 応援スタイル（ペルソナ）選択カード -->
+    <section class="mb-6">
+      <p class="text-xs font-bold text-slate-600 mb-2.5 flex items-center gap-1.5 px-1">
+        <i class="fa-solid fa-wand-magic-sparkles text-amber-500"></i>
+        誰に全力で褒めてもらう？
+      </p>
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3" role="radiogroup" aria-label="応援キャラクター選択">
+        <!-- アンミカ風 -->
+        <button type="button" data-persona="mika" class="persona-btn group relative p-3 sm:p-4 rounded-2xl bg-white border-2 border-pink-500 shadow-lg text-left transition-all duration-200 active:scale-95">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-2xl sm:text-3xl">💃✨</span>
+            <span class="check-badge w-5 h-5 rounded-full bg-pink-500 text-white text-xs flex items-center justify-center">
+              <i class="fa-solid fa-check"></i>
+            </span>
+          </div>
+          <div class="font-black text-sm sm:text-base text-pink-600 leading-tight">ポジティブ女神</div>
+          <div class="text-[11px] text-slate-500 font-bold mt-0.5">アンミカ風・200色の愛</div>
+        </button>
+
+        <!-- 松岡修造風 -->
+        <button type="button" data-persona="shuzo" class="persona-btn group relative p-3 sm:p-4 rounded-2xl bg-white/75 hover:bg-white border-2 border-transparent shadow-sm text-left transition-all duration-200 active:scale-95">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-2xl sm:text-3xl">🔥🎾</span>
+            <span class="check-badge hidden w-5 h-5 rounded-full bg-orange-600 text-white text-xs flex items-center justify-center">
+              <i class="fa-solid fa-check"></i>
+            </span>
+          </div>
+          <div class="font-black text-sm sm:text-base text-orange-600 leading-tight">熱血応援団長</div>
+          <div class="text-[11px] text-slate-500 font-bold mt-0.5">松岡修造風・気温上昇</div>
+        </button>
+
+        <!-- ランダム / ミックス -->
+        <button type="button" data-persona="mix" class="persona-btn group relative p-3 sm:p-4 rounded-2xl bg-white/75 hover:bg-white border-2 border-transparent shadow-sm text-left transition-all duration-200 active:scale-95">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-2xl sm:text-3xl">🌈🚀</span>
+            <span class="check-badge hidden w-5 h-5 rounded-full bg-purple-600 text-white text-xs flex items-center justify-center">
+              <i class="fa-solid fa-check"></i>
+            </span>
+          </div>
+          <div class="font-black text-sm sm:text-base text-purple-600 leading-tight">おまかせ乱舞</div>
+          <div class="text-[11px] text-slate-500 font-bold mt-0.5">どっちかランダム降臨</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. 入力カード -->
+    <main class="bg-white/95 backdrop-blur-md rounded-3xl shadow-xl border border-white p-5 sm:p-6 mb-6">
+      <label for="user-input" class="block font-black text-base sm:text-lg text-slate-800 mb-2">
+        今日あった「嬉しかったこと」「できたこと」何でも教えて！
+      </label>
+      <p class="text-xs text-slate-500 font-medium mb-3">
+        ※「朝起きられた」「ご飯が美味しい」「ちょっと疲れた」など、どんな些細なことでも全力で肯定します！
+      </p>
+
+      <div class="relative">
+        <textarea
+          id="user-input"
+          rows="3"
+          maxlength="300"
+          placeholder="例：眠かったけど時間通りに起きて顔を洗えた！"
+          class="w-full rounded-2xl bg-slate-50 border-2 border-slate-200 focus:border-pink-400 focus:bg-white focus:outline-none p-4 text-base font-bold text-slate-800 placeholder:text-slate-400 placeholder:font-medium transition resize-none"
+        ></textarea>
+        <div class="text-right text-[11px] font-bold text-slate-400 mt-1">
+          <span id="char-count">0</span> / 300文字
+        </div>
+      </div>
+
+      <!-- ワンタップ例文チップ -->
+      <div class="mt-2 mb-5">
+        <span class="text-[11px] font-bold text-slate-400 block mb-1.5">👇 迷ったらタップで入力：</span>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" class="chip-btn text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 hover:bg-pink-100 hover:text-pink-700 text-slate-600 transition active:scale-95">
+            ☀️ 朝ちゃんと起きられた
+          </button>
+          <button type="button" class="chip-btn text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 hover:bg-pink-100 hover:text-pink-700 text-slate-600 transition active:scale-95">
+            🍱 美味しいランチを食べた
+          </button>
+          <button type="button" class="chip-btn text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 hover:bg-pink-100 hover:text-pink-700 text-slate-600 transition active:scale-95">
+            💻 仕事・勉強を1ミリ進めた
+          </button>
+          <button type="button" class="chip-btn text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 hover:bg-pink-100 hover:text-pink-700 text-slate-600 transition active:scale-95">
+            😮‍💨 ちょっと疲れたけど今日を生き延びた
+          </button>
+          <button type="button" class="chip-btn text-xs font-bold px-3 py-1.5 rounded-full bg-slate-100 hover:bg-pink-100 hover:text-pink-700 text-slate-600 transition active:scale-95">
+            🛌 今日は思い切って休むことにした
+          </button>
+        </div>
+      </div>
+
+      <!-- 新機能：語彙力・熱量レベルスライダー -->
+      <div class="bg-slate-50/90 rounded-2xl p-3.5 sm:p-4 mb-5 border border-slate-200/80">
+        <div class="flex items-center justify-between mb-2">
+          <label for="intensity-slider" class="text-xs font-black text-slate-700 flex items-center gap-1.5">
+            <i class="fa-solid fa-gauge-high text-amber-500"></i>
+            語彙力・熱量レベル
+          </label>
+          <span id="intensity-badge" class="text-xs font-black px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700">
+            Lv.2 テレビ出演級・全開モード
+          </span>
+        </div>
+        <input id="intensity-slider" type="range" min="1" max="3" step="1" value="2" class="w-full" aria-label="語彙力・熱量レベル">
+        <div class="flex justify-between text-[10px] font-bold text-slate-400 mt-1 px-0.5">
+          <span>Lv.1 やさしく包む</span>
+          <span>Lv.2 全開トーク</span>
+          <span>Lv.3 語彙力限界突破MAX</span>
+        </div>
+      </div>
+
+      <!-- 送信ボタン -->
+      <button
+        id="submit-btn"
+        type="button"
+        class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 hover:brightness-105 text-white font-black text-lg sm:text-xl shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2.5 transition-all duration-200 active:scale-[0.98]"
+      >
+        <i class="fa-solid fa-sparkles animate-pulse"></i>
+        <span id="submit-btn-text">全力で褒めてもらう！</span>
+      </button>
+    </main>
+
+    <!-- 3. ローディング演出エリア -->
+    <section id="loading-card" class="hidden bg-white/95 rounded-3xl shadow-xl p-8 mb-6 text-center border-2 border-amber-300">
+      <div id="loading-emoji" class="text-5xl mb-3 animate-bounce">✨💃✨</div>
+      <h2 id="loading-title" class="text-lg sm:text-xl font-black text-pink-600 mb-1">
+        あなたの輝きを200色測定中...！
+      </h2>
+      <p class="text-xs font-bold text-slate-500">ポジティブ波動を最大出力に高めています</p>
+      <div class="w-48 h-2.5 bg-slate-100 rounded-full mx-auto mt-4 overflow-hidden">
+        <div id="loading-bar" class="h-full bg-gradient-to-r from-pink-500 to-amber-400 rounded-full w-2/3 animate-pulse"></div>
+      </div>
+    </section>
+
+    <!-- 4. 結果（全肯定レスポンス）表示エリア -->
+    <section id="result-card" class="hidden animate-pop-in mb-8">
+      <div id="result-inner" class="relative rounded-3xl p-6 sm:p-7 shadow-2xl border-4 border-amber-300 bg-gradient-to-br from-white via-pink-50 to-amber-50 overflow-hidden">
+        
+        <!-- 装飾バッジ -->
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-2.5">
+            <div id="result-avatar" class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-pink-500 to-amber-400 text-white flex items-center justify-center text-2xl sm:text-3xl shadow-md animate-float">
+              💃
+            </div>
+            <div>
+              <span id="result-role-badge" class="inline-block text-[11px] font-black px-2.5 py-0.5 rounded-full bg-pink-500 text-white">
+                ポジティブの女神 降臨
+              </span>
+              <h3 id="result-headline" class="font-black text-base sm:text-lg text-slate-900 mt-0.5">
+                ちょ、ちょっと待って！それ最高やん！！
+              </h3>
+            </div>
+          </div>
+        </div>
+
+        <!-- ユーザーの出来事引用 -->
+        <div class="bg-white/80 rounded-xl px-3.5 py-2 mb-4 border border-slate-200/80 text-xs font-bold text-slate-500 flex items-start gap-2">
+          <i class="fa-solid fa-quote-left text-slate-300 mt-0.5"></i>
+          <span id="result-user-quote" class="line-clamp-2"></span>
+        </div>
+
+        <!-- 新機能：独自ポジティブ変換辞典バッジ -->
+        <div id="result-conversion-box" class="bg-white/95 rounded-2xl p-3.5 mb-4 border-2 border-dashed border-pink-300 shadow-sm flex items-center gap-3">
+          <div id="result-conversion-icon" class="w-10 h-10 rounded-xl bg-pink-100 text-pink-600 flex items-center justify-center text-lg shrink-0 font-black">
+            💎
+          </div>
+          <div class="min-w-0">
+            <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">独自ポジティブ変換辞典</div>
+            <div id="result-conversion" class="text-xs sm:text-sm font-black text-slate-800 leading-snug">
+              あなたのその一歩 ＝ 国宝級の徳積み＆波動爆上がり現象！
+            </div>
+          </div>
+        </div>
+
+        <!-- メイン応援メッセージ -->
+        <div id="result-message" class="text-base sm:text-lg font-bold leading-relaxed text-slate-800 whitespace-pre-wrap mb-5">
+        </div>
+
+        <!-- 本日のパワーワード（決め台詞） -->
+        <div id="result-motto-box" class="rounded-2xl p-4 bg-gradient-to-r from-pink-500 to-amber-500 text-white shadow-md mb-5 text-center">
+          <div class="text-[10px] font-black uppercase tracking-widest opacity-90 mb-0.5">TODAY'S POWER WORD</div>
+          <div id="result-motto" class="font-serif font-black text-lg sm:text-xl tracking-wide">
+            「白って200色あんねんけど、今日のあなたは201色目やで！」
+          </div>
+        </div>
+
+        <!-- アクションボタン -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+          <button id="encore-btn" type="button" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition active:scale-95">
+            <i class="fa-solid fa-fire-flame-curved text-orange-500"></i>
+            おかわり応援！
+          </button>
+          <button id="copy-btn" type="button" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 transition active:scale-95">
+            <i class="fa-solid fa-copy"></i>
+            褒め言葉をコピー
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 自己肯定感アルバム（履歴） -->
+    <section class="bg-white/80 backdrop-blur-sm rounded-3xl p-5 sm:p-6 shadow-md border border-white">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-black text-sm sm:text-base text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-trophy text-amber-500"></i>
+          あなたの輝きアルバム（褒められ履歴）
+          <span id="history-count" class="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">0件</span>
+        </h2>
+        <button id="clear-history-btn" type="button" class="hidden text-xs font-bold text-slate-400 hover:text-rose-500 transition">
+          履歴をクリア
+        </button>
+      </div>
+
+      <div id="history-list" class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+        <!-- JSで履歴カードを挿入 -->
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 状態管理・設定
+    // ==========================================
+    let currentPersona = 'mika'; // 'mika' | 'shuzo' | 'mix'
+    let currentIntensity = 2;    // 1 | 2 | 3
+    let soundEnabled = true;
+    let lastUserInput = '';
+    let encoreCount = 0;
+    const STORAGE_KEY = 'positive_cheer_history_v2';
+
+    // DOM要素の取得
+    const bodyEl = document.body;
+    const headerBadge = document.getElementById('header-badge');
+    const personaBtns = document.querySelectorAll('.persona-btn');
+    const userInputEl = document.getElementById('user-input');
+    const charCountEl = document.getElementById('char-count');
+    const chipBtns = document.querySelectorAll('.chip-btn');
+    const intensitySlider = document.getElementById('intensity-slider');
+    const intensityBadge = document.getElementById('intensity-badge');
+    const submitBtn = document.getElementById('submit-btn');
+    const submitBtnText = document.getElementById('submit-btn-text');
+    const loadingCard = document.getElementById('loading-card');
+    const loadingEmoji = document.getElementById('loading-emoji');
+    const loadingTitle = document.getElementById('loading-title');
+    const loadingBar = document.getElementById('loading-bar');
+    const resultCard = document.getElementById('result-card');
+    const resultInner = document.getElementById('result-inner');
+    const resultAvatar = document.getElementById('result-avatar');
+    const resultRoleBadge = document.getElementById('result-role-badge');
+    const resultHeadline = document.getElementById('result-headline');
+    const resultUserQuote = document.getElementById('result-user-quote');
+    const resultConversionBox = document.getElementById('result-conversion-box');
+    const resultConversionIcon = document.getElementById('result-conversion-icon');
+    const resultConversion = document.getElementById('result-conversion');
+    const resultMessage = document.getElementById('result-message');
+    const resultMottoBox = document.getElementById('result-motto-box');
+    const resultMotto = document.getElementById('result-motto');
+    const encoreBtn = document.getElementById('encore-btn');
+    const copyBtn = document.getElementById('copy-btn');
+    const historyList = document.getElementById('history-list');
+    const historyCount = document.getElementById('history-count');
+    const clearHistoryBtn = document.getElementById('clear-history-btn');
+    const soundToggle = document.getElementById('sound-toggle');
+    const soundIcon = document.getElementById('sound-icon');
+
+    // ==========================================
+    // 2. Web Audio APIによる効果音ジェネレーター
+    // ==========================================
+    let audioCtx = null;
+    function playCelebrationSound(mode) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime;
+        // キャラクターごとに和音・メロディを変える
+        const notes = mode === 'shuzo'
+          ? [261.63, 329.63, 392.00, 523.25, 659.25] // 力強いファンファーレ
+          : [523.25, 659.25, 783.99, 1046.50, 1318.51]; // キラキラ高音ハープ
+
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = mode === 'shuzo' ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+
+          gain.gain.setValueAtTime(0.001, now + idx * 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.18, now + idx * 0.07 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.07 + 0.55);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.07);
+          osc.stop(now + idx * 0.07 + 0.6);
+        });
+      } catch (e) {
+        // オーディオ再生制限時は無視
+      }
+    }
+
+    soundToggle.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      if (soundEnabled) {
+        soundIcon.className = 'fa-solid fa-volume-high text-lg text-pink-500';
+        showToast('効果音をオンにしました 🔊');
+      } else {
+        soundIcon.className = 'fa-solid fa-volume-xmark text-lg text-slate-400';
+        showToast('効果音をミュートにしました 🔇');
+      }
+    });
+
+    // ==========================================
+    // 3. 紙吹雪＆炎パーティクル演出（Canvas）
+    // ==========================================
+    const canvas = document.getElementById('fx-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let animFrameId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function launchParticles(mode) {
+      const emojis = mode === 'shuzo'
+        ? ['🔥', '☀️', '🏆', '💪', '✨', '🎾']
+        : ['✨', '💖', '🌹', '👑', '🌈', '💎'];
+      const colors = mode === 'shuzo'
+        ? ['#ef4444', '#f97316', '#facc15', '#fb923c']
+        : ['#ec4899', '#f43f5e', '#fbbf24', '#a855f7', '#38bdf8'];
+
+      for (let i = 0; i < 65; i++) {
+        const isEmoji = i % 4 === 0;
+        particles.push({
+          x: canvas.width * (0.2 + Math.random() * 0.6),
+          y: canvas.height * 0.55,
+          vx: (Math.random() - 0.5) * 16,
+          vy: -Math.random() * 16 - 5,
+          size: isEmoji ? 22 + Math.random() * 10 : 8 + Math.random() * 7,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          emoji: isEmoji ? emojis[Math.floor(Math.random() * emojis.length)] : null,
+          rotation: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.25,
+          alpha: 1
+        });
+      }
+      if (!animFrameId) {
+        animateParticles();
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.42; // 重力
+        p.vx *= 0.98;
+        p.rotation += p.vRot;
+        p.alpha -= 0.013;
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation);
+        if (p.emoji) {
+          ctx.font = `${p.size}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(p.emoji, 0, 0);
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        }
+        ctx.restore();
+      });
+
+      particles = particles.filter((p) => p.alpha > 0);
+      if (particles.length > 0) {
+        animFrameId = requestAnimationFrame(animateParticles);
+      } else {
+        animFrameId = null;
+      }
+    }
+
+    // ==========================================
+    // 4. キャラクター切り替えUI制御
+    // ==========================================
+    function setPersona(persona) {
+      currentPersona = persona;
+      bodyEl.className = `theme-${persona} min-h-screen font-sans text-slate-800 relative selection:bg-pink-300`;
+
+      personaBtns.forEach((btn) => {
+        const isSelected = btn.dataset.persona === persona;
+        const badge = btn.querySelector('.check-badge');
+        if (isSelected) {
+          btn.classList.remove('bg-white/75', 'border-transparent', 'shadow-sm');
+          btn.classList.add('bg-white', 'shadow-lg');
+          if (persona === 'mika') btn.classList.add('border-pink-500');
+          if (persona === 'shuzo') btn.classList.add('border-orange-500');
+          if (persona === 'mix') btn.classList.add('border-purple-500');
+          badge.classList.remove('hidden');
+          badge.classList.add('flex');
+        } else {
+          btn.classList.add('bg-white/75', 'border-transparent', 'shadow-sm');
+          btn.classList.remove('bg-white', 'shadow-lg', 'border-pink-500', 'border-orange-500', 'border-purple-500');
+          badge.classList.add('hidden');
+          badge.classList.remove('flex');
+        }
+      });
+
+      // ボタンとヘッダーのカラーも連動
+      if (persona === 'mika') {
+        headerBadge.className = 'w-11 h-11 rounded-2xl bg-gradient-to-br from-pink-500 to-amber-400 text-white flex items-center justify-center text-xl shadow-lg transform -rotate-3';
+        submitBtn.className = 'w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 hover:brightness-105 text-white font-black text-lg sm:text-xl shadow-lg shadow-pink-500/30 flex items-center justify-center gap-2.5 transition-all duration-200 active:scale-[0.98]';
+        submitBtnText.textContent = '200色の愛で褒めてもらう！';
+      } else if (persona === 'shuzo') {
+        headerBadge.className = 'w-11 h-11 rounded-2xl bg-gradient-to-br from-red-600 to-orange-500 text-white flex items-center justify-center text-xl shadow-lg transform -rotate-3';
+        submitBtn.className = 'w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 hover:brightness-105 text-white font-black text-lg sm:text-xl shadow-lg shadow-orange-500/30 flex items-center justify-center gap-2.5 transition-all duration-200 active:scale-[0.98]';
+        submitBtnText.textContent = '全力全開で応援してもらう！！';
+      } else {
+        headerBadge.className = 'w-11 h-11 rounded-2xl bg-gradient-to-br from-purple-600 to-pink-500 text-white flex items-center justify-center text-xl shadow-lg transform -rotate-3';
+        submitBtn.className = 'w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-purple-600 via-pink-500 to-orange-500 hover:brightness-105 text-white font-black text-lg sm:text-xl shadow-lg shadow-purple-500/30 flex items-center justify-center gap-2.5 transition-all duration-200 active:scale-[0.98]';
+        submitBtnText.textContent = 'どっちかが降臨して全力応援！';
+      }
+    }
+
+    personaBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setPersona(btn.dataset.persona));
+    });
+
+    // ==========================================
+    // 5. 入力補助（文字数カウント・例文チップ・熱量スライダー）
+    // ==========================================
+    userInputEl.addEventListener('input', () => {
+      charCountEl.textContent = userInputEl.value.length;
+    });
+
+    chipBtns.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        // 先頭の絵文字とスペースを除いたテキストをセット
+        const cleanText = chip.textContent.trim().replace(/^[^\s]+\s/, '');
+        userInputEl.value = cleanText;
+        charCountEl.textContent = cleanText.length;
+        userInputEl.focus();
+      });
+    });
+
+    const intensityLabels = {
+      1: 'Lv.1 やさしく包み込むポジティブ',
+      2: 'Lv.2 テレビ出演級・全開モード',
+      3: 'Lv.3 語彙力・限界突破MAX 🔥✨'
+    };
+
+    intensitySlider.addEventListener('input', () => {
+      currentIntensity = parseInt(intensitySlider.value, 10);
+      intensityBadge.textContent = intensityLabels[currentIntensity];
+    });
+
+    // ==========================================
+    // 6. 超・語彙力強化プロンプト＆内蔵語彙データベース
+    // ==========================================
+    const VOCAB_BANK = {
+      mika: {
+        headlines: [
+          "ちょ、ちょっと待って！それ国宝級の奇跡やん！！",
+          "あかん、今あなたのオーラが眩しすぎて直視できへんわ！",
+          "HLLSPD（Happy・Lucky・Love・Smile・Peace・Dream）が渋滞してるで！",
+          "もう聴いた瞬間に私の心のミラーボールが全速力で回り出したわ！",
+          "宇宙の采配が完璧すぎる！今すぐレッドカーペット敷かなあかん！",
+          "ちょっと聞いて！今日のあなた、地球上のマイナスイオン全部集めてるで！"
+        ],
+        conversions: [
+          "あなたの今日の行動 ＝ 201色目のオーロラホワイト級の輝き！",
+          "その小さな一歩 ＝ 徳を100年分一気に積んだ国宝級アクション！",
+          "今のあなたの存在 ＝ 歩くパワースポット＆魂のビタミン剤！",
+          "今日を生き抜いたこと ＝ 宇宙からスタンディングオベーションを受ける大偉業！",
+          "その気付きと優しさ ＝ 黒300色・白200色を超越したダイヤモンドの波動！"
+        ],
+        mottos: [
+          "「白って200色あんねんけど、今日のあなたは201色目のオーロラ色やで！」",
+          "「黒も300色あんねん！どんな日も全部あなただけの美しいグラデーションやで！」",
+          "「HLLSPD！Happy・Lucky・Love・Smile・Peace・Dreamが全部あなたに降り注いでる！」",
+          "「存在してるだけで100点満点！呼吸してるだけで地球への大貢献やで！」",
+          "「人は鏡！あなたが自分を褒めた瞬間、宇宙中があなたを愛し始めるんよ！」"
+        ],
+        openings: [
+          "「{text}」って、もう聴いた瞬間に鳥肌が立ったわ！",
+          "「{text}」！？ちょっと待って、それどれほど尊いことか分かってる！？",
+          "「{text}」って言葉から、すでに極上のマイナスイオンと愛の波動が溢れ出てるんよ！"
+        ],
+        middles: [
+          "普通の人なら当たり前みたいに通り過ぎてしまう日常の一コマに、あなたの誠実さと愛と生命力がギュギュッと凝縮されてるんやで。白って200色あんねん、黒も300色あんねんけど、今日のあなたの輝きはどの色見本にも載ってへん唯一無二のプラチナオーロラ色！",
+          "人生ってね、完璧じゃなくてええんよ。たとえ1ミリでも進んだこと、あるいは立ち止まって自分を守ったこと、その全部が宇宙の完璧な采配なんやから！今のあなたからはHLLSPD（Happy・Lucky・Love・Smile・Peace・Dream）のシャワーが滝のように降り注いでるわ！",
+          "もしちょっと疲れてたり迷ってたりしても大丈夫！身体と心が『今は自分を甘やかす最高のご褒美タイムやで！』って教えてくれてる賢い証拠やから。あなたは呼吸してるだけで地球に貢献してる、歩くパワースポットなんよ！"
+        ],
+        closings: [
+          "もう今日は自分で自分の肩を抱きしめて『私、最高やん！』って言うてあげて！運気爆上がり間違いなしやで！✨",
+          "あなたのその笑顔と存在が、周りの人たちの魂のビタミンになってるんよ。胸張って、最高の笑顔でいきましょ！💖",
+          "宇宙中があなたの味方やからね！明日も200色の幸せがあなたを待ってるで〜！🌹"
+        ]
+      },
+      shuzo: {
+        headlines: [
+          "熱い！熱すぎるよ君！！日本の気温が今2℃上がったぞ！！",
+          "ドンッ！！金メダル確定だ！！今この瞬間、君は世界一だ！！",
+          "太陽が嫉妬する熱さだ！！君の魂が燃え上がってるぞ！！",
+          "バーン！！心の中の富士山が今、大噴火を起こしたぞーー！！",
+          "崖っぷち？最高じゃないか！！そこからが本当のスタートだ！！",
+          "一球入魂！！その一歩が歴史を塗り替えるスーパープレーだ！！"
+        ],
+        conversions: [
+          "君のその一歩 ＝ オリンピック金メダル100個分の大偉業！！",
+          "今日の君の挑戦 ＝ 日本列島の雲を吹き飛ばす超大型太陽エネルギー！！",
+          "その心の動き ＝ 昨日の自分という最強のライバルを打ち破った勝利の証！！",
+          "生き抜いた今日 ＝ 限界突破のフルマラソン完走レベルの魂の記録！！",
+          "君のその決断 ＝ 富士山山頂から世界を照らすダイヤモンド富士級の輝き！！"
+        ],
+        mottos: [
+          "「できる！君なら絶対にできる！今日から君は日本の太陽、いや富士山だ！！」",
+          "「今日という日は、二度と来ないんだぞ！今この瞬間を全力で褒めちぎれ！！」",
+          "「日本の気温が上がったのは、君が今日一歩踏み出したからだーー！！」",
+          "「諦めんなよ！どうしてそこでやめるんだ！君はもうすでに勝っている！！」",
+          "「心が燃えてるよ！熱すぎて火傷しそうだよ！君の魂は最高に輝いてる！！」"
+        ],
+        openings: [
+          "「{text}」だって！？ドンッ！！最高じゃないかーー！！",
+          "「{text}」！！聞いたか世界！！これが魂のスーパープレーだ！！",
+          "「{text}」！？うおおおっ！！熱すぎて火傷しそうだよ君ーー！！"
+        ],
+        middles: [
+          "いいかい、よく聞いてくれ！大きな結果なんて、誰も見ていないところでの小さな一歩の積み重ねからしか生まれないんだ！一球入魂で今日という日と向き合った君は、もうすでに過去の自分という最強のライバルに打ち勝っている！日本の気温が今2℃上がったのは、間違いなく君のその熱量のせいだ！",
+          "たとえ思うようにいかない日があったっていい！『休むことも全力のトレーニング』だ！今日という日は二度と来ないんだぞ！その一瞬を全力で感じ、立ち止まり、そして前を向こうとしている君の心の中で、今まさに富士山が真っ赤に燃え上がっているんだ！",
+          "太陽が嫉妬するほどの輝きが今の君にはある！崖っぷち？最高じゃないか！逆風？大歓迎だ！その風を受けて、君はもっと高く羽ばたける！生きているだけで100点満点、一歩動けば10000点満点なんだよ！"
+        ],
+        closings: [
+          "迷うな！胸を張れ！君が笑顔になれば世界が晴れる！さあ、一緒に叫ぼう！できる、君ならできるーー！！🔥",
+          "今日の自分をこれでもかというくらい抱きしめて褒めてやれ！明日も君の太陽を世界中に照らしてくれ！！☀️",
+          "君は一人じゃない！僕が、そしてこの地球全体が君を全力で応援しているぞーー！！🏆"
+        ]
+      }
+    };
+
+    async function generatePositivePraise(userText, activeMode, intensity, angleSeed) {
+      const apiKey = ""; // 実行環境から自動注入
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const intensityInstruction = {
+        1: "【熱量レベル1：やさしく包み込むポジティブ】相手がホッと安心し、心がじんわり温かくなるような、優しさと肯定感たっぷりの語り口にしてください。",
+        2: "【熱量レベル2：テレビ出演級・全開モード】テレビ番組の名物コーナーのように、キラーフレーズと独特の例え話をバンバン繰り出して盛り上げてください。",
+        3: "【熱量レベル3：語彙力・限界突破MAX】比喩表現・独自の名言・四字熟語・圧倒的な語彙力を怒涛のように詰め込み、テンション最高潮・限界突破の濃密な文章にしてください！"
+      }[intensity];
+
+      const angleHints = [
+        "今回は特に「色彩や自然現象の壮大な比喩」を交えて褒めてください。",
+        "今回は特に「宇宙規模・歴史的偉業レベルの例え話」を交えて褒めてください。",
+        "今回は特に「相手の内面の優しさ・魂の美しさへの深い感動」を込めて褒めてください。",
+        "今回は特に「運気やエネルギーが爆上がりする未来の予言風」に褒めてください。"
+      ];
+      const chosenAngle = angleHints[angleSeed % angleHints.length];
+
+      const personaPrompt = activeMode === 'mika'
+        ? `あなたは「アンミカ」風のポジティブの女神です。語彙力が極めて豊富で、どんな些細な言葉からも無限のポジティブな意味と美しさを引き出します。
+【必ず駆使する語彙・表現スタイル】
+- 明るく上品で情熱的な関西弁（「ちょっと待って！」「もう最高やん！」「〜やで！」「〜やんか！」「あかん、眩しすぎるわ！」）。
+- 豊かな語彙（「白って200色あんねん」「黒も300色あんねん」「HLLSPD（Happy・Lucky・Love・Smile・Peace・Dream）が渋滞してる」「魂のビタミン」「波動が爆上がり」「宇宙の采配」「国宝級の徳」「マイナスイオン」「オーロラの輝き」「歩くパワースポット」「存在してるだけで100点満点」「呼吸してるだけで地球に貢献」）。
+- もし相手の言葉に疲れやネガティブな要素があっても、「それは身体と心が『今は充電の時やで！』って教えてくれてる賢い証拠！」のように瞬時にポジティブへ超変換して全肯定する。`
+        : `あなたは「松岡修造」風の熱血応援団長です。語彙力が極めて豊富で、気象・温度・スポーツ・自然の壮大な比喩を駆使して魂を揺さぶります。
+【必ず駆使する語彙・表現スタイル】
+- 太陽のように熱く、真っ直ぐで、感嘆符と擬音（「ドンッ！」「バーン！」「うおおおっ！」）が飛び交う熱血トーク。
+- 豊かな語彙（「熱い！熱すぎるよ君！！」「日本の気温が2℃上がった！」「太陽が嫉妬する熱さ」「心の中の富士山が噴火してる！」「金メダル確定！」「一球入魂！」「崖っぷち？最高じゃないか！」「今日という日は二度と来ないんだぞ！」「君ならできる！絶対にできる！」「心が燃えてるよ！」「熱すぎて火傷しそうだよ！」「休むことも全力のトレーニングだ！」）。
+- どんな小さな一歩もオリンピック金メダル級・世界記録更新レベルの大偉業として大絶賛し、全力で鼓舞する。`;
+
+      const systemInstruction = `${personaPrompt}
+
+${intensityInstruction}
+${chosenAngle}
+
+ユーザーの投稿に対して、以下のJSON形式で必ず出力してください。
+- headline: 最初に飛び出す衝撃と称賛の第一声（28文字以内）
+- conversion: 「○○ ＝ △△級！」の形式で、ユーザーの行動を独特で面白いポジティブ用語に言い換えた『独自ポジティブ変換辞典』の1フレーズ（40文字以内）
+- message: ユーザーの入力内容（「${userText}」）に具体的に触れながら、豊かな語彙と独特の例え話をたっぷり盛り込んで自己肯定感を爆上げする応援メッセージ（200〜300文字程度、改行を適度に入れて読みやすく）
+- motto: 最後に贈るインパクト抜群の「本日のパワーワード（決め台詞）」（38文字以内、カギカッコ付き）`;
+
+      const payload = {
+        contents: [{ parts: [{ text: `ユーザーの今日の出来事・気持ち：「${userText}」` }] }],
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              headline: { type: "STRING" },
+              conversion: { type: "STRING" },
+              message: { type: "STRING" },
+              motto: { type: "STRING" }
+            },
+            required: ["headline", "conversion", "message", "motto"]
+          }
+        }
+      };
+
+      // 指数バックオフ付きリトライ
+      const delays = [1000, 2000, 4000];
+      for (let i = 0; i <= delays.length; i++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!response.ok) throw new Error('API Error');
+          const result = await response.json();
+          const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!rawText) throw new Error('Empty response');
+          return JSON.parse(rawText);
+        } catch (err) {
+          if (i === delays.length) {
+            return getRichFallbackPraise(userText, activeMode, intensity);
+          }
+          await new Promise((r) => setTimeout(r, delays[i]));
+        }
+      }
+    }
+
+    // 語彙データベースから毎回ランダムに組み合わせるリッチフォールバック
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function getRichFallbackPraise(userText, mode, intensity) {
+      const bank = VOCAB_BANK[mode];
+      const headline = pickRandom(bank.headlines);
+      const conversion = pickRandom(bank.conversions);
+      const motto = pickRandom(bank.mottos);
+      const opening = pickRandom(bank.openings).replace('{text}', userText);
+      const middle = pickRandom(bank.middles);
+      const closing = pickRandom(bank.closings);
+
+      // レベル3の場合はさらに追撃の一言を追加
+      const extraBoost = intensity === 3
+        ? (mode === 'mika'
+            ? "\nさらに言うなら、今のあなたの波動は宇宙の銀河系まで届いてスターダストの祝福を受けてるレベル！もう無敵の女神・男神やで！"
+            : "\nさらに言わせてくれ！今この瞬間、地球の裏側まで君の熱気が伝わって世界記録が塗り替わったぞーー！！")
+        : "";
+
+      return {
+        headline,
+        conversion,
+        message: `${opening}\n${middle}${extraBoost}\n${closing}`,
+        motto
+      };
+    }
+
+    // ==========================================
+    // 7. 応援実行＆結果描画
+    // ==========================================
+    async function triggerCheer(textToUse, isEncore = false) {
+      const text = (textToUse || userInputEl.value).trim();
+      if (!text) {
+        showToast('まずは今日の出来事をひとこと入力してね！✍️');
+        userInputEl.focus();
+        return;
+      }
+
+      if (isEncore) {
+        encoreCount++;
+      } else {
+        encoreCount = 0;
+      }
+
+      lastUserInput = text;
+      // ミックスモードの場合はどちらかをランダム決定
+      const activeMode = currentPersona === 'mix'
+        ? (Math.random() < 0.5 ? 'mika' : 'shuzo')
+        : currentPersona;
+
+      // ローディング表示の切り替え
+      submitBtn.disabled = true;
+      submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
+      resultCard.classList.add('hidden');
+      loadingCard.classList.remove('hidden');
+
+      if (activeMode === 'mika') {
+        loadingCard.className = 'bg-white/95 rounded-3xl shadow-xl p-8 mb-6 text-center border-2 border-pink-300';
+        loadingEmoji.textContent = '✨💃✨';
+        loadingTitle.className = 'text-lg sm:text-xl font-black text-pink-600 mb-1';
+        loadingTitle.textContent = '200色のポジティブ語彙を調合中...！';
+        loadingBar.className = 'h-full bg-gradient-to-r from-pink-500 to-amber-400 rounded-full w-3/4 animate-pulse';
+      } else {
+        loadingCard.className = 'bg-white/95 rounded-3xl shadow-xl p-8 mb-6 text-center border-2 border-orange-400';
+        loadingEmoji.textContent = '🔥🎾🔥';
+        loadingTitle.className = 'text-lg sm:text-xl font-black text-orange-600 mb-1';
+        loadingTitle.textContent = '魂の熱血ワードを最大充填中...！！';
+        loadingBar.className = 'h-full bg-gradient-to-r from-red-600 to-yellow-400 rounded-full w-3/4 animate-pulse';
+      }
+
+      // AIから応援メッセージを取得
+      const data = await generatePositivePraise(text, activeMode, currentIntensity, encoreCount);
+
+      // UIリセット＆結果カードのデザインをキャラクターに合わせる
+      loadingCard.classList.add('hidden');
+      submitBtn.disabled = false;
+      submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+
+      if (activeMode === 'mika') {
+        resultInner.className = 'relative rounded-3xl p-6 sm:p-7 shadow-2xl border-4 border-amber-300 bg-gradient-to-br from-white via-pink-50 to-amber-50 overflow-hidden';
+        resultAvatar.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-pink-500 to-amber-400 text-white flex items-center justify-center text-2xl sm:text-3xl shadow-md animate-float';
+        resultAvatar.textContent = '💃';
+        resultRoleBadge.className = 'inline-block text-[11px] font-black px-2.5 py-0.5 rounded-full bg-pink-500 text-white';
+        resultRoleBadge.textContent = `ポジティブの女神 降臨 ✨（熱量Lv.${currentIntensity}）`;
+        resultConversionBox.className = 'bg-white/95 rounded-2xl p-3.5 mb-4 border-2 border-dashed border-pink-300 shadow-sm flex items-center gap-3';
+        resultConversionIcon.className = 'w-10 h-10 rounded-xl bg-pink-100 text-pink-600 flex items-center justify-center text-lg shrink-0 font-black';
+        resultConversionIcon.textContent = '💎';
+        resultMottoBox.className = 'rounded-2xl p-4 bg-gradient-to-r from-pink-500 via-rose-500 to-amber-500 text-white shadow-md mb-5 text-center';
+      } else {
+        resultInner.className = 'relative rounded-3xl p-6 sm:p-7 shadow-2xl border-4 border-orange-400 bg-gradient-to-br from-white via-orange-50 to-yellow-50 overflow-hidden';
+        resultAvatar.className = 'w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-red-600 to-orange-500 text-white flex items-center justify-center text-2xl sm:text-3xl shadow-md animate-float';
+        resultAvatar.textContent = '🔥';
+        resultRoleBadge.className = 'inline-block text-[11px] font-black px-2.5 py-0.5 rounded-full bg-orange-600 text-white';
+        resultRoleBadge.textContent = `熱血応援団長 参上 🎾（熱量Lv.${currentIntensity}）`;
+        resultConversionBox.className = 'bg-white/95 rounded-2xl p-3.5 mb-4 border-2 border-dashed border-orange-300 shadow-sm flex items-center gap-3';
+        resultConversionIcon.className = 'w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-lg shrink-0 font-black';
+        resultConversionIcon.textContent = '🏆';
+        resultMottoBox.className = 'rounded-2xl p-4 bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 text-white shadow-md mb-5 text-center';
+      }
+
+      resultHeadline.textContent = data.headline;
+      resultUserQuote.textContent = text;
+      resultConversion.textContent = data.conversion;
+      resultMessage.textContent = data.message;
+      resultMotto.textContent = data.motto;
+
+      // アニメーション再トリガー
+      resultCard.classList.remove('hidden');
+      resultCard.classList.remove('animate-pop-in');
+      void resultCard.offsetWidth;
+      resultCard.classList.add('animate-pop-in');
+
+      // 豪華エフェクト＆効果音発火！
+      launchParticles(activeMode);
+      playCelebrationSound(activeMode);
+
+      // 履歴に保存
+      saveHistory({
+        id: Date.now(),
+        mode: activeMode,
+        userText: text,
+        headline: data.headline,
+        conversion: data.conversion,
+        message: data.message,
+        motto: data.motto,
+        date: new Date().toLocaleString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+      });
+    }
+
+    submitBtn.addEventListener('click', () => triggerCheer(null, false));
+    encoreBtn.addEventListener('click', () => triggerCheer(lastUserInput, true));
+
+    // ==========================================
+    // 8. クリップボードコピー＆トースト通知
+    // ==========================================
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.textContent = msg;
+      toast.classList.remove('opacity-0', '-translate-y-4');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-4');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    copyBtn.addEventListener('click', () => {
+      const shareText = `【全肯定！ポジティブ爆上げ応援団】\n📝 今日の出来事：${resultUserQuote.textContent}\n💡 変換辞典：${resultConversion.textContent}\n\n${resultHeadline.textContent}\n${resultMessage.textContent}\n\n✨ ${resultMotto.textContent}`;
+      const textarea = document.createElement('textarea');
+      textarea.value = shareText;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('褒め言葉をコピーしました！シェアしてね✨');
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+      document.body.removeChild(textarea);
+    });
+
+    // ==========================================
+    // 9. 自己肯定感アルバム（localStorage履歴）
+    // ==========================================
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveHistory(item) {
+      const list = loadHistory();
+      list.unshift(item);
+      // 最大30件まで保存
+      const trimmed = list.slice(0, 30);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(trimmed));
+      } catch (e) {}
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = loadHistory();
+      historyCount.textContent = `${list.length}件`;
+
+      if (list.length === 0) {
+        clearHistoryBtn.classList.add('hidden');
+        historyList.innerHTML = `
+          <div class="text-center py-6 text-slate-400 text-xs font-bold">
+            まだ履歴がありません。<br>今日の小さな「できたこと」を送って最初の褒め言葉を集めよう！
+          </div>
+        `;
+        return;
+      }
+
+      clearHistoryBtn.classList.remove('hidden');
+      historyList.innerHTML = list.map((item) => {
+        const isMika = item.mode === 'mika';
+        const badgeStyle = isMika
+          ? 'bg-pink-100 text-pink-700'
+          : 'bg-orange-100 text-orange-700';
+        const icon = isMika ? '💃' : '🔥';
+        return `
+          <div class="p-3.5 rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow transition">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-[11px] font-black px-2 py-0.5 rounded-full ${badgeStyle}">
+                ${icon} ${isMika ? 'ポジティブ女神' : '熱血応援団長'}
+              </span>
+              <span class="text-[11px] font-bold text-slate-400">${item.date}</span>
+            </div>
+            <div class="text-xs font-bold text-slate-500 mb-1">「${escapeHtml(item.userText)}」</div>
+            <div class="text-sm font-black text-slate-800">${escapeHtml(item.headline)}</div>
+            <div class="text-xs font-bold text-amber-600 mt-1">${escapeHtml(item.motto)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    clearHistoryBtn.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      renderHistory();
+      showToast('履歴をリセットしました');
+    });
+
+    // 初期化
+    setPersona('mika');
+    renderHistory();
+  </script>
+</body>
+</html>
